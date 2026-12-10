@@ -19,6 +19,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 <script src="firebase-config.js"></script>
+<script src="booking-config.js"></script>
 <style>
 :root{
   --court:#0f4c75; --court-deep:#0a3856; --surface:#eaf3f7; --ink:#12212b;
@@ -94,6 +95,31 @@ dialog button{font:inherit;font-weight:600;border:0;border-radius:999px;padding:
 dialog .go{background:var(--court);color:#fff}
 dialog .cancel{background:#dbe9f2;color:var(--court-deep)}
 #loginErr{color:#8a1c1c;font-size:.9rem;min-height:1.2rem;margin:.6rem 0 0}
+
+.bookBtn{font-weight:600;font-size:.95rem;color:#fff;text-decoration:none;border:2px solid #ffffff90;border-radius:999px;padding:.35rem 1rem}
+.bookBtn:hover{background:#ffffff20}
+.bookgrid{display:grid;grid-template-columns:1fr 1.1fr;gap:2rem;align-items:start}
+.cal{background:var(--surface);border-radius:14px;padding:1rem}
+.calhead{display:flex;justify-content:space-between;align-items:center;margin-bottom:.6rem}
+.calhead button{font:inherit;font-size:1.4rem;line-height:1;border:0;background:#fff;color:var(--court-deep);width:2.2rem;height:2.2rem;border-radius:50%;cursor:pointer}
+.dow,.days{display:grid;grid-template-columns:repeat(7,1fr);gap:.25rem;text-align:center}
+.dow span{font-size:.8rem;color:var(--muted);font-weight:600}
+.days button{font:inherit;border:0;background:#fff;color:var(--ink);aspect-ratio:1;border-radius:10px;cursor:pointer}
+.days button:hover:not(:disabled){background:var(--ball)}
+.days button:disabled{background:transparent;color:#9fb1bd;cursor:not-allowed}
+.days button.sel,.slots button.sel{background:var(--court);color:#fff}
+.slots{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:.5rem;margin-bottom:1rem}
+.slots button{font:inherit;font-size:.9rem;border:1px solid #b9ccd8;background:#fff;border-radius:10px;padding:.5rem;cursor:pointer}
+.slots button:hover:not(:disabled){border-color:var(--court)}
+.slots button:disabled{background:#e4ecf1;color:#8da0ad;text-decoration:line-through;cursor:not-allowed}
+#bookApp h3{margin:.2rem 0 .6rem;font-family:var(--head)}
+#bookApp label{display:block;font-weight:600;margin:.7rem 0 .25rem}
+#bookApp input,#bookApp select{width:100%;padding:.6rem .7rem;border:1px solid #b9ccd8;border-radius:8px;font:inherit;background:#fff}
+.chosen{background:var(--surface);padding:.6rem .8rem;border-radius:8px;font-weight:600}
+#bMsg.good{color:#14532d;background:#e3f6e8;padding:.7rem .9rem;border-radius:8px;margin-top:1rem}
+#bMsg.bad{color:#8a1c1c;background:#fde8e8;padding:.7rem .9rem;border-radius:8px;margin-top:1rem}
+#bMsg:empty{display:none}
+@media (max-width:760px){.bookgrid{grid-template-columns:1fr}}
 </style>
 </head>
 <body>
@@ -106,7 +132,7 @@ dialog .cancel{background:#dbe9f2;color:var(--court-deep)}
       <a href="#rankings">Rankings</a>
       <a href="#location">Location</a>
       <a href="#contact">Contact</a>
-    </nav><button type="button" class="adminBtn" id="adminBtn">Admin</button></div>
+    </nav><a class="bookBtn" href="#book">Book now</a><button type="button" class="adminBtn" id="adminBtn">Admin</button></div>
   </div>
 </header>
 
@@ -145,7 +171,15 @@ dialog .cancel{background:#dbe9f2;color:var(--court-deep)}
     </div>
   </section>
 
-  <section id="news" class="alt">
+  <section id="book" class="alt">
+    <div class="wrap">
+      <h2>Book a court</h2>
+      <p class="lead">Pick a date, choose a time, then send your details. We will confirm your booking by phone or message.</p>
+      <div id="bookApp"></div>
+    </div>
+  </section>
+
+  <section id="news">
     <div class="wrap">
       <h2>Tournament news</h2>
       <p class="lead">Announcements, results and upcoming events.</p>
@@ -153,7 +187,7 @@ dialog .cancel{background:#dbe9f2;color:var(--court-deep)}
     </div>
   </section>
 
-  <section id="rankings">
+  <section id="rankings" class="alt">
     <div class="wrap">
       <h2>Player rankings</h2>
       <p class="lead">Top players this season, ranked by points.</p>
@@ -167,7 +201,7 @@ dialog .cancel{background:#dbe9f2;color:var(--court-deep)}
     </div>
   </section>
 
-  <section id="location" class="alt">
+  <section id="location">
     <div class="wrap cols">
       <div>
         <h2>Where to find us</h2>
@@ -178,7 +212,7 @@ dialog .cancel{background:#dbe9f2;color:var(--court-deep)}
     </div>
   </section>
 
-  <section id="contact">
+  <section id="contact" class="alt">
     <div class="wrap">
       <h2>Contact</h2>
       <p class="lead">Questions about booking a court or joining a tournament? Send a message.</p>
@@ -284,6 +318,8 @@ if(!FB_READY) loadStatic();
   Promise.all([import(V+"firebase-app.js"), import(V+"firebase-auth.js"), import(V+"firebase-firestore.js")]).then(([A, Au, F]) => {
     const app = A.initializeApp(FB), auth = Au.getAuth(app), db = F.getFirestore(app);
     fb = {auth, signIn: Au.signInWithEmailAndPassword};
+    window.PS_FB = {db, F};
+    window.dispatchEvent(new Event("ps-fb-ready"));
     Au.onAuthStateChanged(auth, u => { signedIn = !!u; btn.textContent = u ? "Admin panel" : "Admin"; });
     F.getDoc(F.doc(db, "site", "content")).then(s => {
       if(!s.exists()){ loadStatic(); return; }
@@ -296,5 +332,6 @@ if(!FB_READY) loadStatic();
   }).catch(loadStatic);
 })();
 </script>
+<script src="booking.js"></script>
 </body>
 </html>

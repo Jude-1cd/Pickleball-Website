@@ -6,6 +6,7 @@
 <meta name="robots" content="noindex, nofollow">
 <title>PICKLESTREET Admin</title>
 <script src="firebase-config.js"></script>
+<script src="booking-config.js"></script>
 <style>
 :root{--court:#0f4c75;--deep:#0a3856;--surface:#eaf3f7;--ink:#12212b;--ball:#dfe83b;--muted:#4a606e}
 *{box-sizing:border-box}
@@ -32,6 +33,21 @@ button.out{background:transparent;color:#fff;border:2px solid #ffffff80;padding:
 #status.bad{display:block;background:#fde8e8;color:#8a1c1c}
 .bar{position:fixed;left:0;right:0;bottom:0;background:#fff;border-top:1px solid #d3e1ea;padding:.8rem 1.25rem;display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;justify-content:center}
 #editor{display:none}
+
+#bookingsSec{display:none}
+.bhead{display:flex;justify-content:space-between;align-items:center;gap:.8rem;flex-wrap:wrap;margin-bottom:.6rem}
+.badge{display:inline-block;background:#d9480f;color:#fff;border-radius:999px;padding:.1rem .6rem;font-size:.85rem;margin-left:.4rem;vertical-align:middle}
+.badge.zero{background:#9fb1bd}
+.filters{display:flex;gap:.6rem;align-items:center;flex-wrap:wrap;margin:.6rem 0 1rem}
+.filters input{width:auto}
+.bk{border:1px solid #d3e1ea;border-radius:12px;padding:.8rem 1rem;margin-bottom:.7rem;display:grid;gap:.2rem}
+.bk.pending{border-left:6px solid #d9480f}
+.bk.confirmed{border-left:6px solid #2b8a3e}
+.bk b{font-size:1.05rem}
+.bk .acts{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.4rem}
+.tag{font-size:.78rem;font-weight:700;padding:.1rem .55rem;border-radius:999px;background:#ffe8cc;color:#8a3b00;margin-left:.4rem}
+.tag.confirmed{background:#d3f9d8;color:#14532d}
+#toast{position:fixed;top:1rem;right:1rem;background:var(--deep);color:#fff;padding:.9rem 1.2rem;border-radius:12px;box-shadow:0 8px 30px #0006;display:none;max-width:340px;z-index:20}
 </style>
 </head>
 <body>
@@ -41,6 +57,20 @@ button.out{background:transparent;color:#fff;border:2px solid #ffffff80;padding:
 </header>
 <main>
   <div id="status" role="status"></div>
+  <div id="toast" role="alert"></div>
+  <section id="bookingsSec">
+    <div class="bhead">
+      <h2 style="margin:0">Bookings <span class="badge zero" id="pendingBadge">0 pending</span></h2>
+      <button class="secondary" id="alertBtn" type="button">Turn on alerts</button>
+    </div>
+    <p class="hint">New bookings appear here instantly while this page is open, with a sound and a pop-up. Pick a date to check one day.</p>
+    <div class="filters">
+      <label for="fDate" style="font-weight:600">Check a date:</label>
+      <input id="fDate" type="date">
+      <button class="secondary" id="fClear" type="button">Show upcoming</button>
+    </div>
+    <div id="bkList"></div>
+  </section>
   <div id="editor">
     <section>
       <h2>Open play schedule</h2>
@@ -137,11 +167,78 @@ $("publishBtn").addEventListener("click", async () => {
   }
 });
 
+
+const BC = window.BOOKING_CONFIG || {};
+const hl = h => `${h%12||12}:00 ${h>=12?"PM":"AM"}`;
+const ymdNow = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
+const fmtDate = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d).toLocaleDateString("en-PH",{weekday:"short",year:"numeric",month:"long",day:"numeric"}); };
+let bookings = [], firstSnap = true, watching = false, unread = 0;
+const baseTitle = document.title;
+
+function beep(){ try{ const c = new (window.AudioContext||window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = .15; o.start(); o.stop(c.currentTime + .3); }catch(e){} }
+function toast(t){ const e = $("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = "none", 9000); }
+function notify(b){
+  const text = `New booking: ${b.name}, ${fmtDate(b.date)}, ${hl(b.hour)}`;
+  beep(); toast(text); unread++; document.title = `(${unread}) New booking - PICKLESTREET Admin`;
+  if("Notification" in window && Notification.permission === "granted"){ try{ new Notification("New booking", {body:text}); }catch(e){} }
+}
+window.addEventListener("focus", () => { unread = 0; document.title = baseTitle; });
+
+$("alertBtn").addEventListener("click", async () => {
+  if(!("Notification" in window)){ toast("This browser does not support pop-up alerts. The sound and banner still work."); return; }
+  const p = await Notification.requestPermission();
+  toast(p === "granted" ? "Alerts are on while this page is open." : "Alerts were not allowed. The sound and banner still work.");
+});
+
+function renderBookings(){
+  const filter = $("fDate").value, today = ymdNow();
+  const list = bookings.filter(b => filter ? b.date === filter : b.date >= today)
+    .sort((x,y) => (x.date + String(x.hour).padStart(2,"0")).localeCompare(y.date + String(y.hour).padStart(2,"0")));
+  const pending = bookings.filter(b => b.status === "pending" && b.date >= today).length;
+  const badge = $("pendingBadge"); badge.textContent = `${pending} pending`; badge.className = "badge" + (pending ? "" : " zero");
+  const box = $("bkList"); box.textContent = "";
+  if(!list.length){ const p = document.createElement("p"); p.className = "hint"; p.textContent = filter ? "No bookings on this date." : "No upcoming bookings yet."; box.append(p); return; }
+  list.forEach(b => {
+    const d = document.createElement("div"); d.className = "bk " + (b.status || "pending");
+    const t = document.createElement("b"); t.textContent = `${fmtDate(b.date)}, ${hl(b.hour)} - ${hl(b.hour+1)}`;
+    const tag = document.createElement("span"); tag.className = "tag " + (b.status || "pending"); tag.textContent = b.status === "confirmed" ? "Confirmed" : "Pending"; t.append(tag);
+    const l1 = document.createElement("div"); l1.textContent = `${b.name} | ${b.phone}` + (b.email ? ` | ${b.email}` : "");
+    const l2 = document.createElement("div"); l2.textContent = `${b.court || ""} | ${b.players || 1} player(s)` + (b.notes ? ` | Note: ${b.notes}` : "");
+    const acts = document.createElement("div"); acts.className = "acts";
+    if(b.status !== "confirmed"){
+      const ok = document.createElement("button"); ok.type = "button"; ok.textContent = "Confirm";
+      ok.addEventListener("click", async () => { try{ await F.updateDoc(F.doc(db,"bookings",b.id), {status:"confirmed"}); }catch(e){ say("Could not confirm: " + e.message, true); } });
+      acts.append(ok);
+    }
+    const no = document.createElement("button"); no.type = "button"; no.className = "danger"; no.textContent = "Cancel booking";
+    no.addEventListener("click", async () => {
+      if(!confirm(`Cancel the booking of ${b.name}? The time slot will be free again.`)) return;
+      try{ const w = F.writeBatch(db); w.delete(F.doc(db,"bookings",b.id)); if(b.slotId) w.delete(F.doc(db,"slots",b.slotId)); await w.commit(); }
+      catch(e){ say("Could not cancel: " + e.message, true); }
+    });
+    acts.append(no);
+    d.append(t, l1, l2, acts); box.append(d);
+  });
+}
+$("fDate").addEventListener("change", renderBookings);
+$("fClear").addEventListener("click", () => { $("fDate").value = ""; renderBookings(); });
+
+function startBookings(){
+  if(watching) return; watching = true;
+  $("bookingsSec").style.display = "block";
+  F.onSnapshot(F.collection(db,"bookings"), snap => {
+    bookings = snap.docs.map(d => ({id:d.id, ...d.data()}));
+    if(!firstSnap) snap.docChanges().forEach(c => { if(c.type === "added" && !c.doc.metadata.hasPendingWrites) notify(c.doc.data()); });
+    firstSnap = false; renderBookings();
+  }, e => say(e.code === "permission-denied" ? "Bookings are blocked. Update the Firestore rules (ask for the booking rules)." : "Could not load bookings: " + e.message, true));
+}
+
 $("logoutBtn").addEventListener("click", async () => { await Au.signOut(auth); location.replace("index.html"); });
 Au.onAuthStateChanged(auth, u => {
   if(!u){ location.replace("index.html"); return; }
   $("who").textContent = u.email;
   load();
+  startBookings();
 });
 }
 </script>
