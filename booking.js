@@ -1,7 +1,7 @@
 (function(){
   const root = document.getElementById("bookApp");
   if(!root) return;
-  const C = Object.assign({openHour:7, closeHour:21, courts:["Court 1"], daysAhead:60, minHours:1, maxHours:4}, window.BOOKING_CONFIG || {});
+  const C = Object.assign({openHour:7, closeHour:21, courts:["Court 1"], daysAhead:60, minHours:1, maxHours:24}, window.BOOKING_CONFIG || {});
   const cfg = window.FIREBASE_CONFIG;
   const configured = !!(cfg && cfg.apiKey && !String(cfg.apiKey).startsWith("PASTE"));
   const pad = n => String(n).padStart(2,"0");
@@ -45,7 +45,7 @@
             <div><label for="endSel">End time</label><select id="endSel" disabled><option value="">Type a start time first</option></select></div>
           </div>
           <p id="timeMsg" role="status"></p>
-          <p class="note">Type your start time, for example 7:10 AM. Then choose your end time from the list: it goes up per hour (8:10 AM, 9:10 AM...). Open ${tl(OPEN)} to ${tl(CLOSE)}. Minimum ${C.minHours} hour, maximum ${C.maxHours} hours.</p>
+          <p class="note">Type your start time, for example 7:10 AM. Then choose your end time from the list: it goes up per hour (8:10 AM, 9:10 AM...). Open ${tl(OPEN)} to ${tl(CLOSE)}. Minimum ${C.minHours} hour${C.maxHours < 24 ? ", maximum " + C.maxHours + " hours" : ""}.</p>
         </div>
         <p id="pick" class="note">Pick a date on the calendar to choose your time.</p>
         <form id="bookForm" hidden>
@@ -122,16 +122,14 @@
     if(s < OPEN || s > CLOSE - minM) return bad(`We are open ${tl(OPEN)} to ${tl(CLOSE)}. The latest start time is ${tl(Math.floor((CLOSE - minM)/STEP)*STEP)}.`);
     if(isToday && s <= nowMin) return bad("That start time has already passed today.");
     if(!isFree(s/STEP)) return bad(`${tl(s)} is already booked (${takenRange(s/STEP)}). Please choose another start time.`);
-    // end times offered: 1 hour, 2 hours, ... until 11:59 PM, the max booking, or the next booking
-    const opts = [];
-    for(let n = C.minHours; n <= C.maxHours; n++){
-      const e = s + n*60;
-      if(e > CLOSE) break;
-      let ok = true;
-      for(let b = s/STEP; b < e/STEP; b++) if(!isFree(b)){ ok = false; break; }
-      if(!ok) break;
-      opts.push(e);
-    }
+    // end times offered: every whole hour after the start, and finally the closing time (11:59 PM),
+    // until the next booking or the longest booking allowed
+    let fe = s;
+    while(fe < CLOSE && isFree(fe/STEP)) fe += STEP;
+    fe = Math.min(fe, CLOSE);
+    const top = Math.min(fe, s + C.maxHours*60), opts = [];
+    for(let e = s + minM; e <= top; e += 60) opts.push(e);
+    if(fe === CLOSE && s + C.maxHours*60 >= CLOSE && CLOSE - s >= minM && !opts.includes(CLOSE)) opts.push(CLOSE);
     if(!opts.length) return bad("There is not enough free time after that start. Please choose another start time.");
     setEnds(opts, keep);
     if($("endSel").value === ""){ tmsg("Now choose your end time from the list.", ""); updateForm(); return; }
