@@ -18,6 +18,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="firebase-config.js"></script>
 <style>
 :root{
   --court:#0f4c75; --court-deep:#0a3856; --surface:#eaf3f7; --ink:#12212b;
@@ -78,19 +79,34 @@ footer a{color:var(--ball)}
   .court .ln{animation:none;stroke-dashoffset:0}
   .court .ball{animation:none;opacity:1}
 }
+
+.right{display:flex;align-items:center;gap:1.1rem;flex-wrap:wrap;justify-content:flex-end}
+.adminBtn{font:inherit;font-weight:600;font-size:.95rem;background:var(--ball);color:var(--court-deep);border:0;border-radius:999px;padding:.45rem 1.1rem;cursor:pointer}
+.adminBtn:hover{filter:brightness(.95)}
+dialog{border:0;border-radius:16px;padding:1.5rem;width:min(92vw,380px);color:var(--ink);box-shadow:0 20px 60px #0a385680}
+dialog::backdrop{background:#0a385699}
+dialog h2{margin:0 0 .3rem;font-size:1.5rem}
+dialog p{margin:.2rem 0 1rem;color:var(--muted);font-size:.95rem}
+dialog label{display:block;font-weight:600;margin:.7rem 0 .25rem}
+dialog input{width:100%;padding:.6rem .7rem;border:1px solid #b9ccd8;border-radius:8px;font:inherit}
+dialog .acts{display:flex;gap:.6rem;justify-content:flex-end;margin-top:1.1rem}
+dialog button{font:inherit;font-weight:600;border:0;border-radius:999px;padding:.55rem 1.2rem;cursor:pointer}
+dialog .go{background:var(--court);color:#fff}
+dialog .cancel{background:#dbe9f2;color:var(--court-deep)}
+#loginErr{color:#8a1c1c;font-size:.9rem;min-height:1.2rem;margin:.6rem 0 0}
 </style>
 </head>
 <body>
 <header class="top">
   <div class="wrap">
     <a class="brand" href="#top">PICKLESTREET</a>
-    <nav aria-label="Main">
+    <div class="right"><nav aria-label="Main">
       <a href="#open-play">Open play</a>
       <a href="#news">News</a>
       <a href="#rankings">Rankings</a>
       <a href="#location">Location</a>
       <a href="#contact">Contact</a>
-    </nav>
+    </nav><button type="button" class="adminBtn" id="adminBtn">Admin</button></div>
   </div>
 </header>
 
@@ -179,6 +195,22 @@ footer a{color:var(--ball)}
   </div>
 </footer>
 
+<dialog id="loginDlg" aria-labelledby="loginTitle">
+  <form id="loginForm">
+    <h2 id="loginTitle">Admin login</h2>
+    <p>Sign in to edit the schedule, news and rankings.</p>
+    <label for="adminEmail">Email</label>
+    <input id="adminEmail" type="email" autocomplete="username" required>
+    <label for="adminPass">Password</label>
+    <input id="adminPass" type="password" autocomplete="current-password" required>
+    <p id="loginErr" role="alert"></p>
+    <div class="acts">
+      <button type="button" class="cancel" id="loginCancel">Cancel</button>
+      <button type="submit" class="go">Log in</button>
+    </div>
+  </form>
+</dialog>
+
 <script>
 /* Default content (used only if data.json cannot be loaded). Edit the real content in admin.html. */
 let SCHEDULE = [
@@ -211,12 +243,58 @@ function render(){
 }
 document.getElementById("yr").textContent = new Date().getFullYear();
 render();
-fetch("data.json",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{
-  if(Array.isArray(d.schedule)) SCHEDULE = d.schedule;
-  if(Array.isArray(d.news)) NEWS = d.news;
-  if(Array.isArray(d.ranks)) RANKS = d.ranks;
-  render();
-}).catch(()=>{});
+function loadStatic(){
+  fetch("data.json",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{
+    if(Array.isArray(d.schedule)) SCHEDULE = d.schedule;
+    if(Array.isArray(d.news)) NEWS = d.news;
+    if(Array.isArray(d.ranks)) RANKS = d.ranks;
+    render();
+  }).catch(()=>{});
+}
+const FB = window.FIREBASE_CONFIG;
+const FB_READY = !!(FB && FB.apiKey && !String(FB.apiKey).startsWith("PASTE"));
+if(!FB_READY) loadStatic();
+</script>
+
+<script>
+(function(){
+  const btn = document.getElementById("adminBtn"), dlg = document.getElementById("loginDlg");
+  const form = document.getElementById("loginForm"), err = document.getElementById("loginErr");
+  let fb = null, signedIn = false;
+  btn.addEventListener("click", () => {
+    if(signedIn){ location.href = "admin.html"; return; }
+    err.textContent = ""; dlg.showModal();
+    document.getElementById("adminEmail").focus();
+  });
+  document.getElementById("loginCancel").addEventListener("click", () => dlg.close());
+  form.addEventListener("submit", async e => {
+    e.preventDefault();
+    if(!FB_READY){ err.textContent = "Admin login is not set up yet."; return; }
+    if(!fb){ err.textContent = "Still loading. Please try again in a moment."; return; }
+    err.textContent = "Logging in...";
+    try{
+      await fb.signIn(fb.auth, document.getElementById("adminEmail").value.trim(), document.getElementById("adminPass").value);
+      location.href = "admin.html";
+    }catch(ex){
+      err.textContent = "Wrong email or password.";
+    }
+  });
+  if(!FB_READY) return;
+  const V = "https://www.gstatic.com/firebasejs/10.12.2/";
+  Promise.all([import(V+"firebase-app.js"), import(V+"firebase-auth.js"), import(V+"firebase-firestore.js")]).then(([A, Au, F]) => {
+    const app = A.initializeApp(FB), auth = Au.getAuth(app), db = F.getFirestore(app);
+    fb = {auth, signIn: Au.signInWithEmailAndPassword};
+    Au.onAuthStateChanged(auth, u => { signedIn = !!u; btn.textContent = u ? "Admin panel" : "Admin"; });
+    F.getDoc(F.doc(db, "site", "content")).then(s => {
+      if(!s.exists()){ loadStatic(); return; }
+      const d = s.data();
+      if(Array.isArray(d.schedule)) SCHEDULE = d.schedule;
+      if(Array.isArray(d.news)) NEWS = d.news;
+      if(Array.isArray(d.ranks)) RANKS = d.ranks;
+      render();
+    }).catch(loadStatic);
+  }).catch(loadStatic);
+})();
 </script>
 </body>
 </html>
