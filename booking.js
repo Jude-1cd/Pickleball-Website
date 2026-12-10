@@ -8,8 +8,8 @@
   const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   const tl = m => { const h = Math.floor(m/60); return `${h%12||12}:${pad(m%60)} ${h>=12?"PM":"AM"}`; };
   const prettyDate = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d).toLocaleDateString("en-PH",{weekday:"long",year:"numeric",month:"long",day:"numeric"}); };
-  const STEP = 30, OPEN = C.openHour*60, CLOSE = C.closeHour*60;
-  const blockId = (date, c, b) => `${date}_c${c+1}_b${b}`;
+  const STEP = 5, OPEN = C.openHour*60, CLOSE = C.closeHour*60;
+  const blockId = (date, c, b) => `${date}_c${c+1}_f${b}`;
 
   let fb = window.PS_FB || null, selDate = null, selCourt = 0, startMin = null, endMin = null, taken = new Set();
   let view = new Date(); view.setDate(1);
@@ -45,7 +45,7 @@
             <div><label for="endIn">End time</label><input id="endIn" type="text" placeholder="e.g. 10:30 AM" maxlength="10" autocomplete="off"></div>
           </div>
           <p id="timeMsg" role="status"></p>
-          <p class="note">Type your own start and end time, like 8:30 AM and 10:30 AM. Times must be on the hour or half hour. Open ${tl(OPEN)} to ${tl(CLOSE)}. Minimum ${C.minHours} hour, maximum ${C.maxHours} hours.</p>
+          <p class="note">Type any start time you like, for example 7:10 AM. Your end time is then 1 hour, 2 hours and so on later, for example 8:10 AM or 9:10 AM. We are open ${tl(OPEN)} to ${tl(CLOSE)}. Minimum ${C.minHours} hour, maximum ${C.maxHours} hours.</p>
         </div>
         <p id="pick" class="note">Pick a date on the calendar to choose your time.</p>
         <form id="bookForm" hidden>
@@ -106,21 +106,34 @@
     const bad = t => { tmsg(t, "bad"); updateForm(); };
     if(!sv){ tmsg("Type your start time."); updateForm(); return; }
     const s = parseTime(sv);
-    if(s === null) return bad("I could not read the start time. Type it like 8:30 AM.");
-    if(s % STEP) return bad("Start time must be on the hour or half hour, like 8:00 AM or 8:30 AM.");
+    if(s === null) return bad("I could not read the start time. Type it like 7:10 AM.");
+    if(s % STEP) return bad("Please use a start time in 5-minute steps, like 7:10 AM or 7:15 AM.");
     if(s < OPEN || s > CLOSE - minM) return bad(`We are open ${tl(OPEN)} to ${tl(CLOSE)}. The latest start time is ${tl(CLOSE - minM)}.`);
     if(isToday && s <= nowMin) return bad("That start time has already passed today.");
     if(!isFree(s/STEP)) return bad(`${tl(s)} is already booked (${takenRange(s/STEP)}). Please choose another start time.`);
-    if(!ev){ tmsg("Now type your end time."); updateForm(); return; }
+    // the end times this start allows: 1 hour, 2 hours, ... until closing or the next booking
+    const opts = [];
+    for(let n = C.minHours; n <= C.maxHours; n++){
+      const e = s + n*60;
+      if(e > CLOSE) break;
+      let ok = true;
+      for(let b = s/STEP; b < e/STEP; b++) if(!isFree(b)){ ok = false; break; }
+      if(!ok) break;
+      opts.push(e);
+    }
+    if(!opts.length) return bad("There is not enough free time after that start. Please choose another start time.");
+    const list = opts.map(tl).join(", ");
+    if(!ev){ tmsg(`Now type your end time. From ${tl(s)} it can be: ${list}.`); updateForm(); return; }
     const e = parseTime(ev);
-    if(e === null) return bad("I could not read the end time. Type it like 10:30 AM.");
-    if(e % STEP) return bad("End time must be on the hour or half hour, like 10:00 AM or 10:30 AM.");
-    if(e <= s) return bad("The end time must be after the start time.");
-    if(e - s < minM) return bad(`The minimum booking is ${C.minHours} hour.`);
-    if(e - s > maxM) return bad(`The maximum booking is ${C.maxHours} hours.`);
-    if(e > CLOSE) return bad(`We close at ${tl(CLOSE)}. Please end by then.`);
-    for(let b = s/STEP; b < e/STEP; b++){
-      if(!isFree(b)) return bad(`That overlaps an existing booking (${takenRange(b)}). Please choose different times.`);
+    if(e === null) return bad(`I could not read the end time. Type it like ${tl(opts[0])}.`);
+    if(e <= s) return bad(`The end time must be after the start time. From ${tl(s)} it can be: ${list}.`);
+    if(!opts.includes(e)){
+      if((e - s) % 60) return bad(`The booking must be whole hours (1 hour, 2 hours...). From ${tl(s)} the end time can be: ${list}.`);
+      if(e - s < minM) return bad(`The minimum booking is ${C.minHours} hour. From ${tl(s)} the end time can be: ${list}.`);
+      if(e - s > maxM) return bad(`The maximum booking is ${C.maxHours} hours. From ${tl(s)} the end time can be: ${list}.`);
+      if(e > CLOSE) return bad(`We close at ${tl(CLOSE)}. From ${tl(s)} the end time can be: ${list}.`);
+      for(let b = s/STEP; b < e/STEP; b++) if(!isFree(b)) return bad(`That overlaps an existing booking (${takenRange(b)}). From ${tl(s)} the end time can be: ${list}.`);
+      return bad(`From ${tl(s)} the end time can be: ${list}.`);
     }
     startMin = s; endMin = e;
     tmsg(`${tl(s)} – ${tl(e)} is available.`, "good");
@@ -154,8 +167,9 @@
       const snap = await fb.F.getDocs(q);
       snap.forEach(s => {
         const d = s.data();
-        if(d.block !== undefined) taken.add(d.court + "|" + d.block);
-        else if(d.hour !== undefined){ taken.add(d.court + "|" + (d.hour*2)); taken.add(d.court + "|" + (d.hour*2+1)); }
+        if(d.b5 !== undefined) taken.add(d.court + "|" + d.b5);
+        else if(d.block !== undefined){ for(let k = 0; k < 6; k++) taken.add(d.court + "|" + (d.block*6 + k)); }
+        else if(d.hour !== undefined){ for(let k = 0; k < 12; k++) taken.add(d.court + "|" + (d.hour*12 + k)); }
       });
     }catch(e){ msg("Could not load the available times. Please refresh the page.", true); }
   }
@@ -214,7 +228,7 @@
     const name = $("bName").value.trim(), phone = $("bPhone").value.trim();
     if(!name || phone.length < 5){ msg("Please enter your name and a valid mobile number.", true); return; }
     const F = fb.F, batch = F.writeBatch(fb.db), court = C.courts[selCourt];
-    for(let b = startMin/STEP; b < endMin/STEP; b++) batch.set(F.doc(fb.db,"slots",blockId(selDate, selCourt, b)), {date:selDate, court, block:b});
+    for(let b = startMin/STEP; b < endMin/STEP; b++) batch.set(F.doc(fb.db,"slots",blockId(selDate, selCourt, b)), {date:selDate, court, b5:b});
     batch.set(F.doc(F.collection(fb.db,"bookings")), {
       name, phone, email:$("bEmail").value.trim(), players:Number($("bPlayers").value)||1,
       notes:$("bNotes").value.trim(), date:selDate, court, startMin, endMin,
