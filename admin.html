@@ -1,0 +1,181 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>PICKLESTREET Admin</title>
+<style>
+:root{--court:#0f4c75;--deep:#0a3856;--surface:#eaf3f7;--ink:#12212b;--ball:#dfe83b;--muted:#4a606e}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;background:var(--surface);color:var(--ink);line-height:1.5}
+header{background:var(--deep);color:#fff;padding:.9rem 1.25rem;display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap}
+header strong{font-size:1.2rem}
+header a{color:var(--ball)}
+main{max-width:1000px;margin:0 auto;padding:1.25rem}
+section{background:#fff;border-radius:12px;padding:1.2rem;margin-bottom:1.2rem}
+h2{margin:0 0 .3rem;color:var(--deep);font-size:1.3rem}
+p.hint{margin:.2rem 0 .9rem;color:var(--muted);font-size:.92rem}
+label{font-weight:600;display:block;margin-bottom:.3rem}
+input{width:100%;padding:.55rem .65rem;border:1px solid #b9ccd8;border-radius:8px;font:inherit}
+input:focus-visible,button:focus-visible{outline:3px solid var(--court);outline-offset:2px}
+button{font:inherit;font-weight:600;padding:.6rem 1.1rem;border-radius:999px;border:0;cursor:pointer;background:var(--court);color:#fff}
+button.secondary{background:#dbe9f2;color:var(--deep)}
+button.danger{background:#f6d9d9;color:#8a1c1c;padding:.4rem .8rem}
+button.primary{background:var(--ball);color:var(--deep)}
+.row{display:flex;gap:.6rem;align-items:end;flex-wrap:wrap}
+.row>div{flex:1;min-width:240px}
+.item{display:grid;gap:.5rem;grid-template-columns:repeat(auto-fit,minmax(150px,1fr)) auto;align-items:end;padding:.7rem 0;border-bottom:1px solid #e1ebf1}
+.item:last-of-type{border-bottom:0}
+.item small{display:block;color:var(--muted);font-size:.78rem;margin-bottom:.15rem}
+#status{margin:.8rem 0 0;padding:.6rem .8rem;border-radius:8px;display:none}
+#status.ok{display:block;background:#e3f6e8;color:#14532d}
+#status.bad{display:block;background:#fde8e8;color:#8a1c1c}
+.bar{position:sticky;bottom:0;background:#fff;border-top:1px solid #d3e1ea;padding:.8rem 1.25rem;display:flex;gap:.8rem;align-items:center;flex-wrap:wrap;justify-content:center}
+</style>
+</head>
+<body>
+<header>
+  <strong>PICKLESTREET Admin</strong>
+  <a href="./">View website</a>
+</header>
+<main>
+  <section>
+    <h2>1. Sign in with your GitHub token</h2>
+    <p class="hint">Only you can publish changes. The token stays in this browser tab and is removed when you close the tab. Never share it.</p>
+    <div class="row">
+      <div>
+        <label for="token">GitHub token</label>
+        <input id="token" type="password" autocomplete="off" placeholder="github_pat_...">
+      </div>
+      <button id="loadBtn" type="button">Load content</button>
+    </div>
+    <div id="status" role="status"></div>
+  </section>
+
+  <section>
+    <h2>2. Open play schedule</h2>
+    <p class="hint">Days and times shown on the website.</p>
+    <div id="sec-schedule"></div>
+    <button class="secondary" type="button" data-add="schedule">Add schedule row</button>
+  </section>
+
+  <section>
+    <h2>3. Tournament news</h2>
+    <p class="hint">The newest date is shown first. Use the date format YYYY-MM-DD, for example 2026-12-20.</p>
+    <div id="sec-news"></div>
+    <button class="secondary" type="button" data-add="news">Add news item</button>
+  </section>
+
+  <section>
+    <h2>4. Player rankings</h2>
+    <p class="hint">Players are sorted by points automatically.</p>
+    <div id="sec-ranks"></div>
+    <button class="secondary" type="button" data-add="ranks">Add player</button>
+  </section>
+</main>
+<div class="bar">
+  <span>Changes go live about 1 minute after you publish.</span>
+  <button class="primary" id="publishBtn" type="button">Publish to website</button>
+</div>
+
+<script>
+const REPO = "Jude-1cd/Pickleball-Website", BRANCH = "main", FILE = "data.json";
+const API = `https://api.github.com/repos/${REPO}/contents/${FILE}`;
+const FIELDS = {
+  schedule: [["day","Day"],["time","Time"],["level","Level"]],
+  news: [["date","Date (YYYY-MM-DD)"],["title","Title"],["text","Text"]],
+  ranks: [["player","Player"],["wins","Wins","number"],["points","Points","number"]]
+};
+const BLANK = {
+  schedule:{day:"",time:"",level:""},
+  news:{date:new Date().toISOString().slice(0,10),title:"",text:""},
+  ranks:{player:"",wins:0,points:0}
+};
+let data = {schedule:[],news:[],ranks:[]}, sha = null, loaded = false;
+const $ = id => document.getElementById(id);
+
+const tokenBox = $("token");
+tokenBox.value = sessionStorage.getItem("ps_token") || "";
+tokenBox.addEventListener("input", () => sessionStorage.setItem("ps_token", tokenBox.value.trim()));
+
+function say(msg, bad){ const s = $("status"); s.textContent = msg; s.className = bad ? "bad" : "ok"; }
+const headers = () => ({Authorization:"Bearer "+tokenBox.value.trim(), Accept:"application/vnd.github+json"});
+const fromB64 = s => new TextDecoder().decode(Uint8Array.from(atob(s.replace(/\n/g,"")), c => c.charCodeAt(0)));
+const toB64 = s => { let t = ""; new TextEncoder().encode(s).forEach(b => t += String.fromCharCode(b)); return btoa(t); };
+
+function render(){
+  for(const key of Object.keys(FIELDS)){
+    const box = $("sec-"+key);
+    box.textContent = "";
+    data[key].forEach((row, i) => {
+      const item = document.createElement("div");
+      item.className = "item";
+      FIELDS[key].forEach(([f, label, type]) => {
+        const wrap = document.createElement("div");
+        const small = document.createElement("small"); small.textContent = label;
+        const inp = document.createElement("input");
+        inp.type = type || "text";
+        inp.value = row[f] ?? "";
+        inp.setAttribute("aria-label", label);
+        inp.addEventListener("input", () => { row[f] = type === "number" ? Number(inp.value) : inp.value; });
+        wrap.append(small, inp);
+        item.append(wrap);
+      });
+      const del = document.createElement("button");
+      del.type = "button"; del.className = "danger"; del.textContent = "Delete";
+      del.addEventListener("click", () => { data[key].splice(i,1); render(); });
+      item.append(del);
+      box.append(item);
+    });
+  }
+}
+
+document.querySelectorAll("[data-add]").forEach(b => b.addEventListener("click", () => {
+  const k = b.dataset.add;
+  data[k].push({...BLANK[k]});
+  render();
+}));
+
+async function load(){
+  if(!tokenBox.value.trim()){ say("Paste your GitHub token first.", true); return; }
+  say("Loading...");
+  try{
+    const r = await fetch(API+"?ref="+BRANCH, {headers:headers(), cache:"no-store"});
+    if(r.status === 401 || r.status === 403){ say("The token was rejected. Check that it is correct, not expired, and has Contents: Read and write for this repository.", true); return; }
+    if(r.status === 404){ say("data.json is not in the repository yet. Upload data.json first, then press Load again.", true); return; }
+    if(!r.ok){ say("Could not load (error "+r.status+").", true); return; }
+    const j = await r.json();
+    sha = j.sha;
+    const d = JSON.parse(fromB64(j.content));
+    data = {schedule:d.schedule||[], news:d.news||[], ranks:d.ranks||[]};
+    loaded = true;
+    render();
+    say("Loaded. Edit the sections below, then press Publish to website.");
+  }catch(e){ say("Something went wrong: "+e.message, true); }
+}
+
+async function publish(){
+  if(!loaded){ say("Press Load content first, so you do not overwrite the live data.", true); return; }
+  say("Publishing...");
+  try{
+    const body = {
+      message: "Update website content from admin page",
+      content: toB64(JSON.stringify(data, null, 2) + "\n"),
+      branch: BRANCH, sha
+    };
+    const r = await fetch(API, {method:"PUT", headers:{...headers(),"Content-Type":"application/json"}, body:JSON.stringify(body)});
+    if(r.status === 409 || r.status === 422){ say("The live data changed since you loaded it. Press Load content again, then redo your edits.", true); return; }
+    if(!r.ok){ say("Publish failed (error "+r.status+"). Check the token permissions.", true); return; }
+    const j = await r.json();
+    sha = j.content.sha;
+    say("Published. The website updates in about 1 minute. Refresh it to see the changes.");
+  }catch(e){ say("Something went wrong: "+e.message, true); }
+}
+
+$("loadBtn").addEventListener("click", load);
+$("publishBtn").addEventListener("click", publish);
+render();
+</script>
+</body>
+</html>

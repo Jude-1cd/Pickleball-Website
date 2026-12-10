@@ -125,7 +125,7 @@ footer a{color:var(--ball)}
           <tbody id="schedule"></tbody>
         </table>
       </div>
-      <p class="note">Sample times. Replace them with the venue's real schedule in the SCHEDULE list at the bottom of this file.</p>
+      <p class="note">Sample times. The admin can change them in admin.html.</p>
     </div>
   </section>
 
@@ -147,7 +147,7 @@ footer a{color:var(--ball)}
           <tbody id="ranks"></tbody>
         </table>
       </div>
-      <p class="note">Sample players. Replace them in the RANKS list at the bottom of this file.</p>
+      <p class="note">Sample players. The admin can change them in admin.html.</p>
     </div>
   </section>
 
@@ -180,35 +180,43 @@ footer a{color:var(--ball)}
 </footer>
 
 <script>
-/* ===== EDIT YOUR CONTENT HERE ===== */
-const SCHEDULE = [
+/* Default content (used only if data.json cannot be loaded). Edit the real content in admin.html. */
+let SCHEDULE = [
   {day:"Monday – Friday", time:"4:00 PM – 8:00 PM", level:"All levels"},
   {day:"Saturday", time:"7:00 AM – 10:00 AM", level:"Beginners"},
   {day:"Saturday", time:"4:00 PM – 9:00 PM", level:"Intermediate and up"},
   {day:"Sunday", time:"7:00 AM – 11:00 AM", level:"All levels"}
 ];
-const NEWS = [
+let NEWS = [
   {date:"2026-12-20", title:"Year-end doubles tournament", text:"Register your pair before the slots fill up. Sample announcement."},
   {date:"2026-12-05", title:"New open play hours", text:"Weekend morning sessions now start earlier. Sample announcement."},
   {date:"2026-11-15", title:"November league results", text:"Congratulations to all players who joined. Sample announcement."}
 ];
-const RANKS = [
+let RANKS = [
   {player:"Player One", wins:12, points:340},
   {player:"Player Two", wins:10, points:295},
   {player:"Player Three", wins:9, points:270},
   {player:"Player Four", wins:7, points:210},
   {player:"Player Five", wins:6, points:185}
 ];
-/* ================================== */
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-document.getElementById("schedule").innerHTML = SCHEDULE.map(r =>
-  `<tr><td>${esc(r.day)}</td><td>${esc(r.time)}</td><td>${esc(r.level)}</td></tr>`).join("");
-document.getElementById("newsList").innerHTML = NEWS.map(n =>
-  `<article><time datetime="${esc(n.date)}">${new Date(n.date).toLocaleDateString("en-PH",{year:"numeric",month:"long",day:"numeric"})}</time><h3>${esc(n.title)}</h3><p>${esc(n.text)}</p></article>`).join("");
-document.getElementById("ranks").innerHTML = RANKS.map((r,i) =>
-  `<tr><td>${i+1}</td><td>${esc(r.player)}</td><td>${r.wins}</td><td>${r.points}</td></tr>`).join("");
+function render(){
+  document.getElementById("schedule").innerHTML = SCHEDULE.map(r =>
+    `<tr><td>${esc(r.day)}</td><td>${esc(r.time)}</td><td>${esc(r.level)}</td></tr>`).join("");
+  document.getElementById("newsList").innerHTML = [...NEWS].sort((a,b)=>String(b.date).localeCompare(String(a.date))).map(n =>
+    `<article><time datetime="${esc(n.date)}">${new Date(n.date).toLocaleDateString("en-PH",{year:"numeric",month:"long",day:"numeric"})}</time><h3>${esc(n.title)}</h3><p>${esc(n.text)}</p></article>`).join("");
+  document.getElementById("ranks").innerHTML = [...RANKS].sort((a,b)=>b.points-a.points).map((r,i) =>
+    `<tr><td>${i+1}</td><td>${esc(r.player)}</td><td>${r.wins}</td><td>${r.points}</td></tr>`).join("");
+}
 document.getElementById("yr").textContent = new Date().getFullYear();
+render();
+fetch("data.json",{cache:"no-store"}).then(r=>r.ok?r.json():Promise.reject()).then(d=>{
+  if(Array.isArray(d.schedule)) SCHEDULE = d.schedule;
+  if(Array.isArray(d.news)) NEWS = d.news;
+  if(Array.isArray(d.ranks)) RANKS = d.ranks;
+  render();
+}).catch(()=>{});
 </script>
 </body>
 </html>

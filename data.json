@@ -1,0 +1,68 @@
+{
+  "schedule": [
+    {
+      "day": "Monday – Friday",
+      "time": "4:00 PM – 8:00 PM",
+      "level": "All levels"
+    },
+    {
+      "day": "Saturday",
+      "time": "7:00 AM – 10:00 AM",
+      "level": "Beginners"
+    },
+    {
+      "day": "Saturday",
+      "time": "4:00 PM – 9:00 PM",
+      "level": "Intermediate and up"
+    },
+    {
+      "day": "Sunday",
+      "time": "7:00 AM – 11:00 AM",
+      "level": "All levels"
+    }
+  ],
+  "news": [
+    {
+      "date": "2026-12-20",
+      "title": "Year-end doubles tournament",
+      "text": "Register your pair before the slots fill up. Sample announcement."
+    },
+    {
+      "date": "2026-12-05",
+      "title": "New open play hours",
+      "text": "Weekend morning sessions now start earlier. Sample announcement."
+    },
+    {
+      "date": "2026-11-15",
+      "title": "November league results",
+      "text": "Congratulations to all players who joined. Sample announcement."
+    }
+  ],
+  "ranks": [
+    {
+      "player": "Player One",
+      "wins": 12,
+      "points": 340
+    },
+    {
+      "player": "Player Two",
+      "wins": 10,
+      "points": 295
+    },
+    {
+      "player": "Player Three",
+      "wins": 9,
+      "points": 270
+    },
+    {
+      "player": "Player Four",
+      "wins": 7,
+      "points": 210
+    },
+    {
+      "player": "Player Five",
+      "wins": 6,
+      "points": 185
+    }
+  ]
+}
