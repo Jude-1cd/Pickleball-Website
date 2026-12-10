@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://jude-1cd.github.io/Pickleball-Website/sitemap.xml

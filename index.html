@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PICKLESTREET Pickleball Venue – Tacurong City | Open Play, Tournaments, Rankings</title>
+<meta name="description" content="PICKLESTREET is a pickleball venue in Buenaflor, Tacurong City. Find open play schedules, tournament news, player rankings and how to get here.">
+<link rel="canonical" href="https://jude-1cd.github.io/Pickleball-Website/">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PICKLESTREET Pickleball Venue – Tacurong City">
+<meta property="og:description" content="Open play schedules, tournament news and rankings at PICKLESTREET, Buenaflor, Tacurong City.">
+<meta property="og:url" content="https://jude-1cd.github.io/Pickleball-Website/">
+<meta name="theme-color" content="#0f4c75">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='44' fill='%23dfe83b'/%3E%3Ccircle cx='35' cy='38' r='6' fill='%230f4c75'/%3E%3Ccircle cx='62' cy='34' r='6' fill='%230f4c75'/%3E%3Ccircle cx='50' cy='62' r='6' fill='%230f4c75'/%3E%3C/svg%3E">
+<script type="application/ld+json">
+{"@context":"https://schema.org","@type":"SportsActivityLocation","name":"PICKLESTREET","description":"Pickleball venue with open play, tournaments and rankings.","url":"https://jude-1cd.github.io/Pickleball-Website/","sport":"Pickleball","address":{"@type":"PostalAddress","addressLocality":"Buenaflor, Tacurong City","addressCountry":"PH"}}
+</script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --court:#0f4c75; --court-deep:#0a3856; --surface:#eaf3f7; --ink:#12212b;
+  --ball:#dfe83b; --line:#ffffff; --muted:#4a606e; --card:#ffffff;
+  --head:"Bricolage Grotesque","Trebuchet MS",system-ui,sans-serif;
+  --body:"Figtree",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{margin:0;font-family:var(--body);color:var(--ink);background:var(--surface);line-height:1.6;font-size:1.05rem}
+a{color:var(--court)}
+:focus-visible{outline:3px solid var(--ball);outline-offset:3px}
+.wrap{max-width:1040px;margin:0 auto;padding:0 1.25rem}
+header.top{position:sticky;top:0;z-index:10;background:var(--court-deep);color:#fff}
+header.top .wrap{display:flex;align-items:center;justify-content:space-between;gap:1rem;padding-top:.8rem;padding-bottom:.8rem}
+.brand{font-family:var(--head);font-weight:800;font-size:1.25rem;color:#fff;text-decoration:none;letter-spacing:.02em}
+nav{display:flex;gap:1.1rem;flex-wrap:wrap}
+nav a{color:#dbe9f2;text-decoration:none;font-weight:500;font-size:.95rem}
+nav a:hover{color:var(--ball)}
+.hero{background:var(--court);color:#fff;position:relative;overflow:hidden}
+.hero .wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:2rem;align-items:center;padding-top:4rem;padding-bottom:4rem}
+.hero h1{font-family:var(--head);font-weight:800;font-size:clamp(2.4rem,6vw,4.2rem);line-height:1.03;margin:0 0 1rem}
+.hero p{max-width:34rem;color:#d4e6f2;margin:0 0 1.6rem}
+.btn{display:inline-block;background:var(--ball);color:var(--court-deep);font-weight:600;padding:.75rem 1.4rem;border-radius:999px;text-decoration:none;transition:transform .15s}
+.btn:hover{transform:translateY(-2px)}
+.btn.ghost{background:transparent;color:#fff;border:2px solid #ffffff80;margin-left:.5rem}
+.court{width:100%;height:auto}
+.court .ln{stroke:var(--line);stroke-width:3;fill:none;stroke-dasharray:1400;stroke-dashoffset:1400;animation:draw 2.2s ease-out .2s forwards}
+.court .ball{fill:var(--ball);opacity:0;animation:pop .5s ease-out 2.2s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes pop{to{opacity:1}}
+section{padding:3.5rem 0}
+section h2{font-family:var(--head);font-weight:800;font-size:clamp(1.7rem,4vw,2.4rem);margin:0 0 .4rem;color:var(--court-deep)}
+.lead{color:var(--muted);margin:0 0 1.6rem;max-width:40rem}
+.note{font-size:.85rem;color:var(--muted);margin-top:.8rem}
+table{width:100%;border-collapse:collapse;background:var(--card);border-radius:12px;overflow:hidden}
+th,td{padding:.75rem 1rem;text-align:left;border-bottom:1px solid #d8e5ec}
+th{background:var(--court-deep);color:#fff;font-weight:600}
+tr:last-child td{border-bottom:0}
+.scroll{overflow-x:auto}
+.news{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:1.2rem}
+.news article{background:var(--card);border-left:6px solid var(--court);padding:1.1rem 1.2rem;border-radius:0 12px 12px 0}
+.news time{font-size:.85rem;color:var(--muted)}
+.news h3{margin:.2rem 0 .4rem;font-family:var(--head);font-size:1.2rem}
+.news p{margin:0}
+.alt{background:#fff}
+.map{width:100%;height:340px;border:0;border-radius:12px;background:#cfdde6}
+.cols{display:grid;grid-template-columns:1fr 1.3fr;gap:2rem;align-items:start}
+footer{background:var(--court-deep);color:#c5d9e6;padding:2rem 0;font-size:.95rem}
+footer a{color:var(--ball)}
+@media (max-width:760px){
+  .hero .wrap,.cols{grid-template-columns:1fr}
+  .btn.ghost{margin-left:0;margin-top:.6rem}
+  nav{gap:.8rem}
+}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .court .ln{animation:none;stroke-dashoffset:0}
+  .court .ball{animation:none;opacity:1}
+}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="wrap">
+    <a class="brand" href="#top">PICKLESTREET</a>
+    <nav aria-label="Main">
+      <a href="#open-play">Open play</a>
+      <a href="#news">News</a>
+      <a href="#rankings">Rankings</a>
+      <a href="#location">Location</a>
+      <a href="#contact">Contact</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="hero">
+    <div class="wrap">
+      <div>
+        <h1>Pickleball in Tacurong City, every week.</h1>
+        <p>PICKLESTREET is a pickleball venue in Buenaflor. Check when open play runs, read the latest tournament news and see who is leading the rankings.</p>
+        <a class="btn" href="#open-play">See open play times</a>
+        <a class="btn ghost" href="#location">Find the venue</a>
+      </div>
+      <svg class="court" viewBox="0 0 400 300" role="img" aria-label="Line drawing of a pickleball court with a ball">
+        <rect class="ln" x="20" y="20" width="360" height="260"/>
+        <line class="ln" x1="20" y1="150" x2="380" y2="150"/>
+        <line class="ln" x1="20" y1="85" x2="380" y2="85"/>
+        <line class="ln" x1="20" y1="215" x2="380" y2="215"/>
+        <line class="ln" x1="200" y1="20" x2="200" y2="85"/>
+        <line class="ln" x1="200" y1="215" x2="200" y2="280"/>
+        <circle class="ball" cx="270" cy="118" r="14"/>
+      </svg>
+    </div>
+  </div>
+
+  <section id="open-play">
+    <div class="wrap">
+      <h2>Open play schedule</h2>
+      <p class="lead">Walk in, join a game and meet other players. No tournament entry needed.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Day</th><th>Time</th><th>Level</th></tr></thead>
+          <tbody id="schedule"></tbody>
+        </table>
+      </div>
+      <p class="note">Sample times. Replace them with the venue's real schedule in the SCHEDULE list at the bottom of this file.</p>
+    </div>
+  </section>
+
+  <section id="news" class="alt">
+    <div class="wrap">
+      <h2>Tournament news</h2>
+      <p class="lead">Announcements, results and upcoming events.</p>
+      <div class="news" id="newsList"></div>
+    </div>
+  </section>
+
+  <section id="rankings">
+    <div class="wrap">
+      <h2>Player rankings</h2>
+      <p class="lead">Top players this season, ranked by points.</p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Rank</th><th>Player</th><th>Wins</th><th>Points</th></tr></thead>
+          <tbody id="ranks"></tbody>
+        </table>
+      </div>
+      <p class="note">Sample players. Replace them in the RANKS list at the bottom of this file.</p>
+    </div>
+  </section>
+
+  <section id="location" class="alt">
+    <div class="wrap cols">
+      <div>
+        <h2>Where to find us</h2>
+        <p class="lead">PICKLESTREET<br>Buenaflor, Tacurong City<br>Sultan Kudarat, Philippines</p>
+        <a class="btn" href="https://www.google.com/maps/search/?api=1&query=Buenaflor+Tacurong+City" target="_blank" rel="noopener">Open in Google Maps</a>
+      </div>
+      <iframe class="map" title="Map of Buenaflor, Tacurong City" loading="lazy" referrerpolicy="no-referrer-when-downgrade" src="https://www.google.com/maps?q=Buenaflor,+Tacurong+City&output=embed"></iframe>
+    </div>
+  </section>
+
+  <section id="contact">
+    <div class="wrap">
+      <h2>Contact</h2>
+      <p class="lead">Questions about booking a court or joining a tournament? Send a message.</p>
+      <p>Email: <a href="mailto:your-email@example.com">your-email@example.com</a><br>
+      Facebook: <a href="https://www.facebook.com/" target="_blank" rel="noopener">PICKLESTREET page</a></p>
+      <p class="note">Replace the email and Facebook link with the real ones.</p>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>&copy; <span id="yr">2026</span> PICKLESTREET, Buenaflor, Tacurong City. Website by <a href="https://github.com/Jude-1cd" target="_blank" rel="noopener">Jude-1cd</a>.</p>
+  </div>
+</footer>
+
+<script>
+/* ===== EDIT YOUR CONTENT HERE ===== */
+const SCHEDULE = [
+  {day:"Monday – Friday", time:"4:00 PM – 8:00 PM", level:"All levels"},
+  {day:"Saturday", time:"7:00 AM – 10:00 AM", level:"Beginners"},
+  {day:"Saturday", time:"4:00 PM – 9:00 PM", level:"Intermediate and up"},
+  {day:"Sunday", time:"7:00 AM – 11:00 AM", level:"All levels"}
+];
+const NEWS = [
+  {date:"2026-12-20", title:"Year-end doubles tournament", text:"Register your pair before the slots fill up. Sample announcement."},
+  {date:"2026-12-05", title:"New open play hours", text:"Weekend morning sessions now start earlier. Sample announcement."},
+  {date:"2026-11-15", title:"November league results", text:"Congratulations to all players who joined. Sample announcement."}
+];
+const RANKS = [
+  {player:"Player One", wins:12, points:340},
+  {player:"Player Two", wins:10, points:295},
+  {player:"Player Three", wins:9, points:270},
+  {player:"Player Four", wins:7, points:210},
+  {player:"Player Five", wins:6, points:185}
+];
+/* ================================== */
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+document.getElementById("schedule").innerHTML = SCHEDULE.map(r =>
+  `<tr><td>${esc(r.day)}</td><td>${esc(r.time)}</td><td>${esc(r.level)}</td></tr>`).join("");
+document.getElementById("newsList").innerHTML = NEWS.map(n =>
+  `<article><time datetime="${esc(n.date)}">${new Date(n.date).toLocaleDateString("en-PH",{year:"numeric",month:"long",day:"numeric"})}</time><h3>${esc(n.title)}</h3><p>${esc(n.text)}</p></article>`).join("");
+document.getElementById("ranks").innerHTML = RANKS.map((r,i) =>
+  `<tr><td>${i+1}</td><td>${esc(r.player)}</td><td>${r.wins}</td><td>${r.points}</td></tr>`).join("");
+document.getElementById("yr").textContent = new Date().getFullYear();
+</script>
+</body>
+</html>
