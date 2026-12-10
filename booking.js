@@ -8,7 +8,7 @@
   const ymd = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
   const tl = m => { const h = Math.floor(m/60); return `${h%12||12}:${pad(m%60)} ${h>=12?"PM":"AM"}`; };
   const prettyDate = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d).toLocaleDateString("en-PH",{weekday:"long",year:"numeric",month:"long",day:"numeric"}); };
-  const STEP = 5, OPEN = C.openHour*60, CLOSE = C.closeHour*60;
+  const STEP = 5, OPEN = C.openHour*60, CLOSE = Math.min(C.closeHour*60, 24*60-1);   // the day ends at 11:59 PM
   const blockId = (date, c, b) => `${date}_c${c+1}_f${b}`;
 
   let fb = window.PS_FB || null, selDate = null, selCourt = 0, startMin = null, endMin = null, taken = new Set();
@@ -42,10 +42,10 @@
           <p class="note" id="bookedInfo"></p>
           <div class="timerow">
             <div><label for="startIn">Start time</label><input id="startIn" type="text" placeholder="e.g. 8:30 AM" maxlength="10" autocomplete="off"></div>
-            <div><label for="endIn">End time</label><input id="endIn" type="text" placeholder="e.g. 10:30 AM" maxlength="10" autocomplete="off"></div>
+            <div><label for="endSel">End time</label><select id="endSel" disabled><option value="">Type a start time first</option></select></div>
           </div>
           <p id="timeMsg" role="status"></p>
-          <p class="note">Type any start time you like, for example 7:10 AM. Your end time is then 1 hour, 2 hours and so on later, for example 8:10 AM or 9:10 AM. We are open ${tl(OPEN)} to ${tl(CLOSE)}. Minimum ${C.minHours} hour, maximum ${C.maxHours} hours.</p>
+          <p class="note">Type your start time, for example 7:10 AM. Then choose your end time from the list: it goes up per hour (8:10 AM, 9:10 AM...). Open ${tl(OPEN)} to ${tl(CLOSE)}. Minimum ${C.minHours} hour, maximum ${C.maxHours} hours.</p>
         </div>
         <p id="pick" class="note">Pick a date on the calendar to choose your time.</p>
         <form id="bookForm" hidden>
@@ -97,21 +97,32 @@
     return `${tl(a*STEP)} – ${tl(z*STEP)}`;
   }
 
+  function setEnds(opts, keep){
+    const es = $("endSel"); es.textContent = "";
+    const ph = document.createElement("option"); ph.value = "";
+    if(!opts){ ph.textContent = "Type a start time first"; es.append(ph); es.disabled = true; return; }
+    ph.textContent = "Select end time"; es.append(ph);
+    opts.forEach(e => { const o = document.createElement("option"); o.value = e; o.textContent = tl(e); es.append(o); });
+    es.disabled = false;
+    es.value = opts.includes(keep) ? String(keep) : "";
+  }
+
   function check(){
+    const keep = $("endSel").value === "" ? null : Number($("endSel").value);
     startMin = null; endMin = null;
     if(!selDate){ updateForm(); return; }
-    const sv = $("startIn").value.trim(), ev = $("endIn").value.trim();
+    const sv = $("startIn").value.trim();
     const now = new Date(), isToday = selDate === ymd(now), nowMin = now.getHours()*60 + now.getMinutes();
-    const minM = C.minHours*60, maxM = C.maxHours*60;
-    const bad = t => { tmsg(t, "bad"); updateForm(); };
-    if(!sv){ tmsg("Type your start time."); updateForm(); return; }
+    const minM = C.minHours*60;
+    const bad = t => { setEnds(null); tmsg(t, "bad"); updateForm(); };
+    if(!sv){ setEnds(null); tmsg("Type your start time."); updateForm(); return; }
     const s = parseTime(sv);
     if(s === null) return bad("I could not read the start time. Type it like 7:10 AM.");
     if(s % STEP) return bad("Please use a start time in 5-minute steps, like 7:10 AM or 7:15 AM.");
-    if(s < OPEN || s > CLOSE - minM) return bad(`We are open ${tl(OPEN)} to ${tl(CLOSE)}. The latest start time is ${tl(CLOSE - minM)}.`);
+    if(s < OPEN || s > CLOSE - minM) return bad(`We are open ${tl(OPEN)} to ${tl(CLOSE)}. The latest start time is ${tl(Math.floor((CLOSE - minM)/STEP)*STEP)}.`);
     if(isToday && s <= nowMin) return bad("That start time has already passed today.");
     if(!isFree(s/STEP)) return bad(`${tl(s)} is already booked (${takenRange(s/STEP)}). Please choose another start time.`);
-    // the end times this start allows: 1 hour, 2 hours, ... until closing or the next booking
+    // end times offered: 1 hour, 2 hours, ... until 11:59 PM, the max booking, or the next booking
     const opts = [];
     for(let n = C.minHours; n <= C.maxHours; n++){
       const e = s + n*60;
@@ -122,21 +133,10 @@
       opts.push(e);
     }
     if(!opts.length) return bad("There is not enough free time after that start. Please choose another start time.");
-    const list = opts.map(tl).join(", ");
-    if(!ev){ tmsg(`Now type your end time. From ${tl(s)} it can be: ${list}.`); updateForm(); return; }
-    const e = parseTime(ev);
-    if(e === null) return bad(`I could not read the end time. Type it like ${tl(opts[0])}.`);
-    if(e <= s) return bad(`The end time must be after the start time. From ${tl(s)} it can be: ${list}.`);
-    if(!opts.includes(e)){
-      if((e - s) % 60) return bad(`The booking must be whole hours (1 hour, 2 hours...). From ${tl(s)} the end time can be: ${list}.`);
-      if(e - s < minM) return bad(`The minimum booking is ${C.minHours} hour. From ${tl(s)} the end time can be: ${list}.`);
-      if(e - s > maxM) return bad(`The maximum booking is ${C.maxHours} hours. From ${tl(s)} the end time can be: ${list}.`);
-      if(e > CLOSE) return bad(`We close at ${tl(CLOSE)}. From ${tl(s)} the end time can be: ${list}.`);
-      for(let b = s/STEP; b < e/STEP; b++) if(!isFree(b)) return bad(`That overlaps an existing booking (${takenRange(b)}). From ${tl(s)} the end time can be: ${list}.`);
-      return bad(`From ${tl(s)} the end time can be: ${list}.`);
-    }
-    startMin = s; endMin = e;
-    tmsg(`${tl(s)} – ${tl(e)} is available.`, "good");
+    setEnds(opts, keep);
+    if($("endSel").value === ""){ tmsg("Now choose your end time from the list.", ""); updateForm(); return; }
+    startMin = s; endMin = Number($("endSel").value);
+    tmsg(`${tl(startMin)} – ${tl(endMin)} is available.`, "good");
     updateForm();
   }
 
@@ -196,13 +196,12 @@
     }
   }
 
-  for(const id of ["startIn","endIn"]){
-    $(id).addEventListener("input", check);
-    $(id).addEventListener("blur", () => {           // tidy what they typed, e.g. 830pm -> 8:30 PM
-      const v = parseTime($(id).value);
-      if(v !== null && v % STEP === 0 && v >= 0 && v <= 24*60){ $(id).value = tl(v % (24*60)); check(); }
-    });
-  }
+  $("startIn").addEventListener("input", check);
+  $("startIn").addEventListener("blur", () => {      // tidy what they typed, e.g. 710am -> 7:10 AM
+    const v = parseTime($("startIn").value);
+    if(v !== null && v % STEP === 0 && v >= 0 && v < 24*60){ $("startIn").value = tl(v); check(); }
+  });
+  $("endSel").addEventListener("change", check);
 
   function updateForm(){
     const f = $("bookForm");
@@ -214,7 +213,7 @@
 
   async function pickDate(d){
     selDate = d; startMin = null; endMin = null; msg("");
-    $("startIn").value = ""; $("endIn").value = ""; tmsg("");
+    $("startIn").value = ""; setEnds(null); tmsg("");
     $("step2").hidden = false; $("pick").hidden = true;
     $("dateLbl").textContent = prettyDate(d);
     renderCal(); updateForm();
@@ -239,7 +238,7 @@
       await batch.commit();
       const when = `${prettyDate(selDate)}, ${tl(startMin)} – ${tl(endMin)}`;
       $("bookForm").reset(); $("bPlayers").value = 2;
-      $("startIn").value = ""; $("endIn").value = ""; tmsg("");
+      $("startIn").value = ""; setEnds(null); tmsg("");
       startMin = null; endMin = null; updateForm();
       msg(`Thank you, ${name}! Your booking request for ${when} was received. We will confirm it by phone or message.`);
       await loadTaken(); renderBooked(); check();
