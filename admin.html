@@ -169,7 +169,8 @@ $("publishBtn").addEventListener("click", async () => {
 
 
 const BC = window.BOOKING_CONFIG || {};
-const hl = h => `${h%12||12}:00 ${h>=12?"PM":"AM"}`;
+const tl = m => { const h = Math.floor(m/60); return `${h%12||12}:${String(m%60).padStart(2,"0")} ${h>=12?"PM":"AM"}`; };
+const sMin = b => b.startMin ?? (b.hour*60), eMin = b => b.endMin ?? ((b.hour+1)*60);
 const ymdNow = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}-${String(d.getDate()).padStart(2,"0")}`; };
 const fmtDate = s => { const [y,m,d] = s.split("-").map(Number); return new Date(y,m-1,d).toLocaleDateString("en-PH",{weekday:"short",year:"numeric",month:"long",day:"numeric"}); };
 let bookings = [], firstSnap = true, watching = false, unread = 0;
@@ -178,7 +179,7 @@ const baseTitle = document.title;
 function beep(){ try{ const c = new (window.AudioContext||window.webkitAudioContext)(), o = c.createOscillator(), g = c.createGain(); o.connect(g); g.connect(c.destination); o.frequency.value = 880; g.gain.value = .15; o.start(); o.stop(c.currentTime + .3); }catch(e){} }
 function toast(t){ const e = $("toast"); e.textContent = t; e.style.display = "block"; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = "none", 9000); }
 function notify(b){
-  const text = `New booking: ${b.name}, ${fmtDate(b.date)}, ${hl(b.hour)}`;
+  const text = `New booking: ${b.name}, ${fmtDate(b.date)}, ${tl(sMin(b))} - ${tl(eMin(b))}`;
   beep(); toast(text); unread++; document.title = `(${unread}) New booking - PICKLESTREET Admin`;
   if("Notification" in window && Notification.permission === "granted"){ try{ new Notification("New booking", {body:text}); }catch(e){} }
 }
@@ -193,14 +194,14 @@ $("alertBtn").addEventListener("click", async () => {
 function renderBookings(){
   const filter = $("fDate").value, today = ymdNow();
   const list = bookings.filter(b => filter ? b.date === filter : b.date >= today)
-    .sort((x,y) => (x.date + String(x.hour).padStart(2,"0")).localeCompare(y.date + String(y.hour).padStart(2,"0")));
+    .sort((x,y) => (x.date + String(sMin(x)).padStart(4,"0")).localeCompare(y.date + String(sMin(y)).padStart(4,"0")));
   const pending = bookings.filter(b => b.status === "pending" && b.date >= today).length;
   const badge = $("pendingBadge"); badge.textContent = `${pending} pending`; badge.className = "badge" + (pending ? "" : " zero");
   const box = $("bkList"); box.textContent = "";
   if(!list.length){ const p = document.createElement("p"); p.className = "hint"; p.textContent = filter ? "No bookings on this date." : "No upcoming bookings yet."; box.append(p); return; }
   list.forEach(b => {
     const d = document.createElement("div"); d.className = "bk " + (b.status || "pending");
-    const t = document.createElement("b"); t.textContent = `${fmtDate(b.date)}, ${hl(b.hour)} - ${hl(b.hour+1)}`;
+    const t = document.createElement("b"); t.textContent = `${fmtDate(b.date)}, ${tl(sMin(b))} - ${tl(eMin(b))}`;
     const tag = document.createElement("span"); tag.className = "tag " + (b.status || "pending"); tag.textContent = b.status === "confirmed" ? "Confirmed" : "Pending"; t.append(tag);
     const l1 = document.createElement("div"); l1.textContent = `${b.name} | ${b.phone}` + (b.email ? ` | ${b.email}` : "");
     const l2 = document.createElement("div"); l2.textContent = `${b.court || ""} | ${b.players || 1} player(s)` + (b.notes ? ` | Note: ${b.notes}` : "");
@@ -213,7 +214,9 @@ function renderBookings(){
     const no = document.createElement("button"); no.type = "button"; no.className = "danger"; no.textContent = "Cancel booking";
     no.addEventListener("click", async () => {
       if(!confirm(`Cancel the booking of ${b.name}? The time slot will be free again.`)) return;
-      try{ const w = F.writeBatch(db); w.delete(F.doc(db,"bookings",b.id)); if(b.slotId) w.delete(F.doc(db,"slots",b.slotId)); await w.commit(); }
+      try{ const w = F.writeBatch(db); w.delete(F.doc(db,"bookings",b.id)); const ids = new Set(); if(b.slotId) ids.add(b.slotId);
+        if(b.startMin !== undefined && b.slotId){ const pre = b.slotId.replace(/_b\d+$/, ""); for(let k = b.startMin/30; k < b.endMin/30; k++) ids.add(pre + "_b" + k); }
+        ids.forEach(id => w.delete(F.doc(db,"slots",id))); await w.commit(); }
       catch(e){ say("Could not cancel: " + e.message, true); }
     });
     acts.append(no);
